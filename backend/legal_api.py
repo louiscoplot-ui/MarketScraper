@@ -15,10 +15,10 @@ from flask import jsonify
 
 logger = logging.getLogger(__name__)
 
-LEGAL_VERSION = '1.0'
-LEGAL_DATE = 'May 2026'
+LEGAL_VERSION = '1.1'
+LEGAL_DATE = 'November 2026'
 
-TERMS_TEXT = """Version 1.0 — May 2026
+TERMS_TEXT = """Version 1.1 — November 2026
 
 1. Service
 SuburbDesk is a productivity tool for real estate professionals. It centralises public market data and user-imported data for internal analysis purposes only.
@@ -42,28 +42,28 @@ SuburbDesk reserves the right to suspend or terminate access for any user in bre
 These terms are governed by the laws of Western Australia, Australia.
 """
 
-PRIVACY_TEXT = """Version 1.0 — May 2026
+PRIVACY_TEXT = """Version 1.1 — November 2026
 
 1. Data Collected
 SuburbDesk collects: name, email, phone and professional information at account creation; public WA property market data aggregated from public sources; data voluntarily imported by the user; technical usage logs.
 
 2. Use of Data
-Your data is used solely to provide the SuburbDesk service. It is never sold, shared or used for advertising purposes.
+Your data is used to provide the SuburbDesk service. It is never sold or used for advertising purposes. It is shared only with the service providers needed to operate the service (hosting, database, email delivery and automated text generation), some of which may store or process data outside Australia.
 
 3. Data Isolation
 Data imported by one user is strictly isolated and inaccessible to other users on the platform.
 
 4. Retention
-Account data is retained for the duration of the subscription and deleted within 90 days of cancellation. Imported data (RP Data, CoreLogic) can be deleted at any time upon request.
+Account data is retained for the duration of the subscription and can be deleted on request after cancellation. Imported data (RP Data, CoreLogic) can be deleted at any time upon request.
 
 5. Security
-SuburbDesk uses HTTPS, bcrypt-encrypted passwords and unique per-user access keys. No payment data is stored on our servers.
+SuburbDesk uses HTTPS, passwords stored as bcrypt hashes and unique per-user access keys. No payment data is stored on our servers.
 
 6. Your Rights
 You may request access, correction or deletion of your data at any time by contacting suburbdesk@gmail.com
 
 7. Compliance
-SuburbDesk complies with the Privacy Act 1988 (Cth) and the Australian Privacy Principles (APPs).
+SuburbDesk aims to handle personal information consistently with the Privacy Act 1988 (Cth) and the Australian Privacy Principles (APPs), to the extent they apply.
 """
 
 

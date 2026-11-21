@@ -1,9 +1,7 @@
 """Word .docx letter rendering for the Appraisal Pipeline.
 
-Layout matches the standard Acton | Belle Property Cottesloe template:
-  • Full-width brand-green header band with the Acton | belle wordmark
-    (auto-uses backend/assets/acton_belle_logo.png if present, else a
-    styled text fallback)
+Generic, agency-neutral layout (details come from the user's profile):
+  • Full-width brand-green header band showing the agency name
   • Right-aligned date
   • Personalised salutation + body
   • Signature block (agent name, role, contact)
@@ -25,25 +23,15 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_LINE_SPACING
 from docx.enum.section import WD_ORIENT
 
 
-# Acton | Belle Property official brand green — exact value extracted
-# from the official wordmark PNG. Was '386351' (off by 1 in the last
-# nibble) which read as a slightly different green vs. the logo file.
+# Neutral brand green for the header band (same family as the SuburbDesk UI).
 BRAND_GREEN = '386350'
 
-# Path to the logo. Resolved relative to this module so it works
-# regardless of where the Flask process is launched from. Drop the PNG
-# at backend/static/logo_acton_belle.png — if missing, the header
-# falls through to the styled text wordmark.
-_THIS_DIR = os.path.dirname(os.path.abspath(__file__))
-LOGO_PATH = os.path.join(_THIS_DIR, 'static', 'logo_acton_belle.png')
-
-# Secondary agency footer lines (street address, contact line, legal/ABN).
-# Not exposed in the per-user form yet — env vars override them so an
-# operator can swap them without code change. Defaults preserve Louis's
-# existing letterhead for backward compatibility.
-AGENCY_LINE_1_DEFAULT = '160 Stirling Hwy, Nedlands WA 6009'
-AGENCY_LINE_2_DEFAULT = '08 9386 8255  |  cottesloe@belleproperty.com'
-AGENCY_LINE_3_DEFAULT = 'Dalkeith Region Pty Ltd  |  ABN 26 123 014 997  |  belleproperty.com/Cottesloe'
+# Agency footer lines (address / contact / legal). No built-in defaults: each
+# agency sets AGENCY_ADDRESS / AGENCY_CONTACT / AGENCY_LEGAL (env) — blank
+# lines are simply skipped in the footer.
+AGENCY_LINE_1_DEFAULT = ''
+AGENCY_LINE_2_DEFAULT = ''
+AGENCY_LINE_3_DEFAULT = ''
 
 
 def _resolve(profile, profile_key, env_key, default=''):
@@ -130,42 +118,6 @@ def _remove_cell_borders(cell):
     tcPr.append(tcBorders)
 
 
-def _build_text_logo(cell):
-    """Fallback wordmark when the logo PNG isn't available — three runs
-    in a single paragraph, sized + spaced to mimic the official lockup.
-    """
-    p = cell.paragraphs[0]
-    p.paragraph_format.space_after = Pt(0)
-    p.paragraph_format.space_before = Pt(0)
-    p.alignment = WD_ALIGN_PARAGRAPH.LEFT
-
-    # ACTON — large, light, letter-spaced
-    r1 = p.add_run('ACTON')
-    r1.font.size = Pt(28)
-    r1.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
-    r1.font.name = 'Arial'
-
-    # Spacer + thin separator
-    sep = p.add_run('   |   ')
-    sep.font.size = Pt(28)
-    sep.font.color.rgb = RGBColor(0xC9, 0xD3, 0xCD)  # muted lighter green
-    sep.font.name = 'Arial'
-
-    # belle — large, bold, lowercase
-    r2 = p.add_run('belle')
-    r2.bold = True
-    r2.font.size = Pt(28)
-    r2.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
-    r2.font.name = 'Arial'
-
-    # PROPERTY — small caps, on the same line for simplicity
-    r3 = p.add_run('  PROPERTY')
-    r3.bold = True
-    r3.font.size = Pt(11)
-    r3.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
-    r3.font.name = 'Arial'
-
-
 def _build_image_logo(cell, logo_path):
     """Drop the official logo PNG inside the green cell, sized to fit."""
     p = cell.paragraphs[0]
@@ -193,7 +145,7 @@ def _shade_paragraph(p, hex_color):
     pPr.append(shd)
 
 
-def _green_header(doc):
+def _green_header(doc, agency_name=''):
     """Full-width brand-green bar via a single-cell borderless table.
 
     Previously a body paragraph with negative left/right indents +
@@ -269,18 +221,12 @@ def _green_header(doc):
     p.paragraph_format.space_before = Pt(0)
     p.alignment = WD_ALIGN_PARAGRAPH.LEFT
 
-    if os.path.exists(LOGO_PATH):
-        run = p.add_run()
-        run.add_picture(LOGO_PATH, height=Cm(1.6))
-    else:
-        r1 = p.add_run('ACTON')
-        r1.font.size = Pt(28); r1.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF); r1.font.name = 'Arial'
-        sep = p.add_run('   |   ')
-        sep.font.size = Pt(28); sep.font.color.rgb = RGBColor(0xC9, 0xD3, 0xCD); sep.font.name = 'Arial'
-        r2 = p.add_run('belle')
-        r2.bold = True; r2.font.size = Pt(28); r2.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF); r2.font.name = 'Arial'
-        r3 = p.add_run('  PROPERTY')
-        r3.bold = True; r3.font.size = Pt(11); r3.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF); r3.font.name = 'Arial'
+    if agency_name:
+        r1 = p.add_run(agency_name.upper())
+        r1.bold = True
+        r1.font.size = Pt(20)
+        r1.font.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+        r1.font.name = 'Arial'
 
     # 2cm spacer after the bar — DL envelope window alignment.
     spacer = doc.add_paragraph()
@@ -310,8 +256,8 @@ def _agency_footer(doc, agency_name, line_1, line_2, line_3):
     for p in list(footer.paragraphs):
         p.clear()
 
-    # Thin separator rule above the agency block (matches the Acton template's
-    # line between the letter body and the footer details).
+    # Thin separator rule above the agency block (line between the letter
+    # body and the footer details).
     rule = footer.paragraphs[0]
     rule.paragraph_format.space_before = Pt(0)
     rule.paragraph_format.space_after = Pt(6)
@@ -328,7 +274,7 @@ def _agency_footer(doc, agency_name, line_1, line_2, line_3):
         r.font.name = 'Arial'
         r.font.color.rgb = RGBColor(0x33, 0x33, 0x33)
 
-    # Compact block matching the Acton letterhead footer — 7pt, tight
+    # Compact footer block — 7pt, tight
     # line-spacing, muted grey. One env line per row (address, contact, legal).
     for line in (line_1, line_2, line_3):
         if not line:
@@ -366,7 +312,7 @@ def render_letter_docx(target_address, owner_name, source_suburb, sources, user_
     agent_email = _resolve(profile, 'agent_email', 'AGENT_EMAIL')
     # Role line embeds the agency name when known so the signature
     # reads "Sales Agent | <Agency>" — same shape as the original
-    # Acton|Belle template, but tenant-aware.
+    # agency-neutral, tenant-aware.
     agent_role = f'Sales Representative | {agency_name}' if agency_name else 'Sales Representative'
     line_1 = (os.environ.get('AGENCY_ADDRESS') or AGENCY_LINE_1_DEFAULT).strip()
     line_2 = (os.environ.get('AGENCY_CONTACT') or AGENCY_LINE_2_DEFAULT).strip()
@@ -385,7 +331,7 @@ def render_letter_docx(target_address, owner_name, source_suburb, sources, user_
         section.left_margin = Cm(2.5)
         section.right_margin = Cm(2.5)
 
-    _green_header(doc)
+    _green_header(doc, agency_name)
     _agency_footer(doc, agency_name, line_1, line_2, line_3)
 
     today = perth_now().strftime("%d/%m/%Y")
@@ -478,7 +424,7 @@ def render_withdrawn_letter_docx(target_address, suburb, withdrawn_date,
                                  median_text=None, user_profile=None,
                                  owner_name=None):
     """LOOP-2 — letter for a withdrawn-orphan vendor (property pulled from
-    market 60–120 days ago, never relisted). Same Acton|Belle styling and
+    market 60–120 days ago, never relisted). Same styling and
     signature block as render_letter_docx (shared helpers), different body.
     Identity falls back to env vars when user_profile is None — matches the
     existing single-agent letter path."""
@@ -505,7 +451,7 @@ def render_withdrawn_letter_docx(target_address, suburb, withdrawn_date,
         section.left_margin = Cm(2.5)
         section.right_margin = Cm(2.5)
 
-    _green_header(doc)
+    _green_header(doc, agency_name)
     _agency_footer(doc, agency_name, line_1, line_2, line_3)
 
     today = perth_now().strftime("%d/%m/%Y")
@@ -589,7 +535,7 @@ def render_withdrawn_letter_docx(target_address, suburb, withdrawn_date,
 def render_sold_reveal_letter_docx(neighbour_address, sold_address, sold_price,
                                    suburb, pct_text=None, user_profile=None):
     """LOOP-4 — letter to a NEIGHBOUR of a freshly-revealed sold price. Same
-    Acton|Belle styling/footer as the other letters; body anchors on the
+    Same styling/footer as the other letters; body anchors on the
     nearby sale to prompt an appraisal. Identity falls back to env vars."""
     profile = user_profile or {}
     agency_name = _resolve(profile, 'agency_name', 'AGENCY_NAME')
@@ -614,7 +560,7 @@ def render_sold_reveal_letter_docx(neighbour_address, sold_address, sold_price,
         section.left_margin = Cm(2.5)
         section.right_margin = Cm(2.5)
 
-    _green_header(doc)
+    _green_header(doc, agency_name)
     _agency_footer(doc, agency_name, line_1, line_2, line_3)
 
     today = perth_now().strftime("%d/%m/%Y")
@@ -704,7 +650,7 @@ def render_strata_letter_docx(unit_address, sold_unit_address, sold_price,
         section.left_margin = Cm(2.5)
         section.right_margin = Cm(2.5)
 
-    _green_header(doc)
+    _green_header(doc, agency_name)
     _agency_footer(doc, agency_name, line_1, line_2, line_3)
 
     today = perth_now().strftime("%d/%m/%Y")

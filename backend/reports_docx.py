@@ -1,6 +1,6 @@
 """Reports .docx rendering — the 4 branded intelligence reports.
 
-Reuses the Acton | Belle letter chrome from pipeline_letter.py verbatim
+Reuses the letter chrome from pipeline_letter.py verbatim
 (full-bleed BRAND_GREEN #386350 header band with the logo, agency footer
 block, Arial body, A4 portrait) so a report and a letter printed the
 same morning look like one document family.
@@ -124,7 +124,7 @@ def _new_report_doc(user_profile, title, subtitle):
         section.left_margin = Cm(2.0)
         section.right_margin = Cm(2.0)
 
-    _green_header(doc)
+    _green_header(doc, agency_name)
     _agency_footer(doc, agency_name, line_1, line_2, line_3)
     # Trim the letter's 2cm envelope-window spacer.
     doc.paragraphs[-1].paragraph_format.space_after = Cm(0.25)
