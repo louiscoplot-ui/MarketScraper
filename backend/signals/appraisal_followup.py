@@ -65,15 +65,32 @@ def _suburb_data_point(conn, suburb, followup_day):
             else f"{suburb} continues to see steady activity — happy to share the latest.")
 
 
-def _email_html(vendor_name, address, data_point, followup_day):
+def _sender_identity(row):
+    """(display_name, agency, phone, reply_to) for the agent who logged the
+    appraisal, so the vendor knows exactly who is writing."""
+    name = (row.get('agent_name')
+            or ' '.join(x for x in (row.get('first_name'), row.get('last_name')) if x)
+            or '').strip()
+    reply_to = (row.get('agent_email') or row.get('user_email') or '').strip() or None
+    return (name, (row.get('agency_name') or '').strip(),
+            (row.get('agent_phone') or '').strip(), reply_to)
+
+
+def _email_html(vendor_name, address, data_point, followup_day,
+                agent_name='', agency='', phone='', reply_to=None):
     greeting = f"Hi {vendor_name}," if vendor_name else "Hi,"
+    sign = agent_name or 'Your agent'
+    sign_lines = '<br>'.join(x for x in (sign, agency, phone) if x)
+    optout = (f"<p style=\"color:#777;font-size:12px;\">Not interested in follow-ups? "
+              f"Just reply to this email and I'll stop.</p>" if reply_to else '')
     return f"""<div style="font-family:Arial,Helvetica,sans-serif;color:#1a1a1a;">
 <p>{greeting}</p>
 <p>It's been about {followup_day} days since I appraised <strong>{address}</strong>.</p>
 <p>{data_point}</p>
 <p>If you'd like an updated view on where your property sits today, I'm happy to
 help — no obligation.</p>
-<p>Kind regards,<br>Your SuburbDesk agent</p>
+<p>Kind regards,<br>{sign_lines}</p>
+{optout}
 </div>"""
 
 
@@ -87,9 +104,12 @@ def send_due_followups():
     try:
         rows = conn.execute(
             "SELECT f.id, f.appraisal_id, f.followup_day, a.address, a.suburb, "
-            "a.vendor_name, a.vendor_email, a.status AS appraisal_status "
+            "a.vendor_name, a.vendor_email, a.status AS appraisal_status, "
+            "u.agent_name, u.first_name, u.last_name, u.agency_name, "
+            "u.agent_phone, u.agent_email, u.email AS user_email "
             "FROM appraisal_followups f "
             "JOIN appraisals a ON a.id = f.appraisal_id "
+            "LEFT JOIN users u ON u.id = a.user_id "
             "WHERE f.status = 'pending' AND f.scheduled_for <= ? "
             "AND a.status = 'active'",
             (today,)
@@ -111,12 +131,14 @@ def send_due_followups():
                             r['vendor_email'], r['followup_day'], r['address'])
                 continue  # leave pending so it fires once enabled
 
-            html = _email_html(r['vendor_name'], r['address'], data_point, r['followup_day'])
+            _nm, _ag, _ph, _rt = _sender_identity(r)
+            html = _email_html(r['vendor_name'], r['address'], data_point, r['followup_day'],
+                               agent_name=_nm, agency=_ag, phone=_ph, reply_to=_rt)
             try:
                 # _send returns (ok, err) and does NOT raise on a Resend
                 # 4xx/5xx — a rejected email must stay 'pending' for retry,
                 # not be marked sent.
-                ok, err = email_service._send(r['vendor_email'], subject, html)
+                ok, err = email_service._send(r['vendor_email'], subject, html, reply_to=_rt)
                 if not ok:
                     logger.error("followup: Resend rejected %s: %s", r['vendor_email'], err)
                     continue

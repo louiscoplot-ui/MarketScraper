@@ -65,7 +65,7 @@ def _expiry_fields(uploaded_at_value):
     }
 
 from database import get_db, normalize_address, USE_POSTGRES
-from admin_api import get_user_allowed_suburb_names, user_can_access_suburb
+from admin_api import get_user_allowed_suburb_names, user_can_access_suburb, get_current_user
 
 logger = logging.getLogger(__name__)
 
@@ -115,6 +115,18 @@ def _hv_job_set(job_id, **fields):
         cur.update(fields)
         cur['updated_at'] = time.time()
         _hv_jobs[job_id] = cur
+
+
+def _job_visible(job):
+    """A job (CSV scoring / Excel build) belongs to the user who started it.
+    Jobs without an owner (legacy / in-flight at deploy) stay visible."""
+    owner = (job or {}).get('user_id')
+    if owner is None:
+        return True
+    u = get_current_user()
+    if not u:
+        return False
+    return u['id'] == owner or (u.get('role') or '').lower() == 'admin'
 
 
 def _hv_job_get(job_id):
@@ -553,7 +565,8 @@ def register_hot_vendors_routes(app):
 
         _hv_jobs_purge_expired()
         job_id = uuid.uuid4().hex[:12]
-        _hv_job_set(job_id, status='running', stage='Queued', filename=filename)
+        _hv_job_set(job_id, status='running', stage='Queued', filename=filename,
+                    user_id=(_user or {}).get('id'))
         threading.Thread(
             target=_score_csv_worker,
             args=(job_id, file_bytes, filename, suburb_override, agency, uploaded_by, allowed_names),
@@ -566,6 +579,8 @@ def register_hot_vendors_routes(app):
     @app.route('/api/hot-vendors/score-csv/job/<job_id>', methods=['GET'])
     def score_csv_job_status(job_id):
         job = _hv_job_get(job_id)
+        if job and not _job_visible(job):
+            job = None
         if not job:
             return jsonify({
                 'error': 'Job not found — server may have restarted. Re-upload the CSV.',
@@ -1228,7 +1243,8 @@ def register_hot_vendors_routes(app):
         # nothing here (product decision 08/07/2026).
         _hv_excel_purge_expired()
         job_id = uuid.uuid4().hex[:12]
-        _hv_excel_set(job_id, status='running', stage='Queued', upload_id=upload_id)
+        _hv_excel_set(job_id, status='running', stage='Queued', upload_id=upload_id,
+                      user_id=(get_current_user() or {}).get('id'))
         threading.Thread(
             target=_excel_worker, args=(job_id, upload_id), daemon=True,
         ).start()
@@ -1239,6 +1255,8 @@ def register_hot_vendors_routes(app):
     @app.route('/api/hot-vendors/excel-job/<job_id>', methods=['GET'])
     def excel_job_status(job_id):
         job = _hv_excel_get(job_id)
+        if job and not _job_visible(job):
+            job = None
         if not job:
             return jsonify({
                 'status': 'lost',
@@ -1256,6 +1274,8 @@ def register_hot_vendors_routes(app):
     @app.route('/api/hot-vendors/excel-job/<job_id>/file', methods=['GET'])
     def excel_job_file(job_id):
         job = _hv_excel_get(job_id)
+        if job and not _job_visible(job):
+            job = None
         if not job:
             return jsonify({'error': 'Job not found'}), 404
         if not job.get('file_bytes'):

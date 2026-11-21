@@ -29,6 +29,19 @@ from database import get_db, USE_POSTGRES
 logger = logging.getLogger(__name__)
 
 
+def _loggable_key(key):
+    """Seed-time logging helper: print the key only when email delivery is
+    not configured (otherwise the admin gets it via the login-link email
+    and the secret never lands in the hosting logs)."""
+    try:
+        from email_service import is_configured
+        if is_configured():
+            return '(not logged - request a login link by email)'
+    except Exception:
+        pass
+    return key
+
+
 def _gen_access_key():
     """32-char hex token. URL-safe, sufficient entropy for a beta product."""
     return secrets.token_hex(16)
@@ -55,7 +68,7 @@ def get_current_user():
     role='admin', even if the DB row says otherwise. This protects the
     seeded admin from accidentally demoting themselves via the UI's role
     toggle — only direct DB editing or env-var change can lock them out."""
-    key = request.headers.get('X-Access-Key') or request.args.get('access_key')
+    key = request.headers.get('X-Access-Key')
     if not key:
         return None
     # Memoize per request: get_current_user is resolved 2-4× per /api/* call
@@ -269,7 +282,7 @@ def _seed_named_admins():
                 logger.warning(
                     "═══════════════════════════════════════════════════════════════\n"
                     f"  Seeded admin: {email} (id={uid})\n"
-                    f"  ACCESS KEY:  {key}\n"
+                    f"  ACCESS KEY:  {_loggable_key(key)}\n"
                     f"  Paste this into the SuburbDesk login screen.\n"
                     "═══════════════════════════════════════════════════════════════"
                 )
@@ -294,7 +307,7 @@ def seed_admin_if_needed():
                 logger.warning(
                     "═══════════════════════════════════════════════════════════════\n"
                     f"  Seeded admin: {admin_email} (id={uid})\n"
-                    f"  ACCESS KEY:  {key}\n"
+                    f"  ACCESS KEY:  {_loggable_key(key)}\n"
                     f"  Paste this into the SuburbDesk login screen.\n"
                     "═══════════════════════════════════════════════════════════════"
                 )
