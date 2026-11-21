@@ -162,6 +162,8 @@ function App() {
   const [rentalSelected, setRentalSelected] = useState(new Set())
   const rentalDefaultedRef = useRef(false)
   useEffect(() => {
+    return // Rental module disabled (not scraped) — no boot fetch
+    // eslint-disable-next-line no-unreachable
     fetchWithRetry(`${BOOT_API}/rentals/suburbs`, {
       headers: { 'X-Access-Key': localStorage.getItem('agentdeck_access_key') || '' }
     }, 4)
@@ -1204,7 +1206,7 @@ function App() {
           {/* Rental — background-warmed like the others (was lazy, so its
               16-suburb load restarted on every visit). Gated by rental
               access so non-rental users never fire those fetches. */}
-          {!!me && ((me.role || '').toLowerCase() === 'admin' || !!me.rental_access) && (view === 'rentals' || warmStage >= 2) && (
+          {false && (view === 'rentals' || warmStage >= 2) && (
             <div style={{ display: view === 'rentals' ? 'block' : 'none', height: isDesk ? '100%' : undefined }}>
               <RentalView selectedNames={rentalShownNames} active={view === 'rentals'} />
             </div>
@@ -1232,7 +1234,7 @@ function App() {
               deleteListing={deleteListing} updateListing={updateListing} mirrorListing={mirrorListing}
               bootLoading={listingsBootLoading}
               onNavigate={handleNavigate}
-              hasRental={!!me && ((me.role || '').toLowerCase() === 'admin' || !!me.rental_access)}
+              hasRental={false}
             />
           </div>
 

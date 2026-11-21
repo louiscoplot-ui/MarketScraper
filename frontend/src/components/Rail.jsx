@@ -181,7 +181,7 @@ export default function Rail({
   }
 
   const isAdmin = !!me && (me.role || '').toLowerCase() === 'admin'
-  const hasRental = isAdmin || !!(me && me.rental_access)
+  const hasRental = false // Rental module disabled (not scraped)
 
   // App view <-> rail key. 'fallen' has no rail slot (reached from the
   // dashboard alert) so nothing highlights when the user is on it.

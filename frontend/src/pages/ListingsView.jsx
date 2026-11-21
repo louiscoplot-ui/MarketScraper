@@ -413,17 +413,6 @@ export default function ListingsView({
             <div>
               <div style={{ display: 'inline-flex', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 9, padding: 3, marginBottom: 12 }}>
                 <span style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, fontWeight: 600, color: '#fff', background: 'var(--accent)', borderRadius: 7, padding: '5px 18px' }}>Sales</span>
-                {hasRental ? (
-                  <button type="button" onClick={() => onNavigate && onNavigate('rentals')}
-                    style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, fontWeight: 500, color: 'var(--text-muted)', padding: '5px 18px', background: 'transparent', border: 'none', borderRadius: 7, cursor: 'pointer' }}
-                    title="Switch to Rental">
-                    Rental
-                  </button>
-                ) : (
-                  <span style={{ fontFamily: 'var(--font-ui)', fontSize: 12.5, fontWeight: 500, color: 'var(--text-muted)', padding: '5px 14px', display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-                    Rental <span title="Rental is not enabled on your account — ask your admin to switch it on" style={{ fontFamily: 'var(--font-mono)', fontSize: 10, letterSpacing: '.08em', background: 'var(--status-off-bg)', color: 'var(--status-off-text)', borderRadius: 4, padding: '1px 5px', cursor: 'help' }}>ASK ADMIN</span>
-                  </span>
-                )}
               </div>
               <h2 style={{ fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: 30, letterSpacing: '-0.02em', margin: '0 0 4px', color: 'var(--text)' }}>Prospecting · Sales</h2>
               <div style={{ fontFamily: 'var(--font-mono)', fontSize: 12, color: 'var(--text-muted)' }}>

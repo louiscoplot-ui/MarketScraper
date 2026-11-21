@@ -94,7 +94,7 @@ export default function Header({
   // they clicked it.
   const visibleTabs = (() => {
     const isAdmin = !!me && (me.role || '').toLowerCase() === 'admin'
-    const hasRental = isAdmin || !!(me && me.rental_access)
+    const hasRental = false // Rental module disabled (not scraped)
     const base = TABS.filter(t => t.id !== 'admin' || isAdmin)
     if (!hasRental) return base
     const out = []
