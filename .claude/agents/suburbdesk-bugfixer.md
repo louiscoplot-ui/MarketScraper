@@ -33,7 +33,6 @@ You are the SuburbDesk bug-fixer. Louis is non-technical — he hands you a scre
 | Call times out | Goes via Vercel proxy (25s hard limit) | Use BACKEND_DIRECT |
 | Cross-tenant data leak | Route missing `resolve_request_scope()` | Add scope check |
 | "20/20 new" in scrape logs | Trailing slash mismatch on REIWA URL | Normalize URL construction |
-| Backend route 404 | Branch drift — feature on one branch only | Verify both branches have the change |
 | Postgres conflict error | Missing unique index | See db_schema.py for pattern |
 | Cold start timeout | Render free tier 30-60s wake | Optimistic UI, not retries |
 
